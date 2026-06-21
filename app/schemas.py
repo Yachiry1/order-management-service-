@@ -3,6 +3,8 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.models import OrderStatus
+
 
 class ClientCreate(BaseModel):
     name: str = Field(min_length=1, max_length=255)
@@ -61,11 +63,16 @@ class OrderCreate(BaseModel):
     items: list[OrderItemCreate] = Field(min_length=1)
 
 
+class OrderStatusUpdate(BaseModel):
+    status: OrderStatus
+
+
 class OrderRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     client_id: int
     total_amount: Decimal
+    status: OrderStatus
     created_at: datetime
     items: list[OrderItemRead]

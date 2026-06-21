@@ -1,7 +1,9 @@
+from enum import Enum
+
 from app.database import Base
 from datetime import datetime
 from decimal import Decimal
-from sqlalchemy import DateTime, ForeignKey, Numeric, String, Text, func
+from sqlalchemy import DateTime, Enum as SqlEnum, ForeignKey, Numeric, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 
@@ -37,6 +39,12 @@ class Product(Base):
 
     order_items: Mapped[list["OrderItem"]] = relationship(back_populates="product")
 
+class OrderStatus(str, Enum):
+    NEW = "new"
+    PAID = "paid"
+    CANCELLED = "cancelled"
+
+
 class Order(Base):
     __tablename__ = "orders"
 
@@ -46,6 +54,17 @@ class Order(Base):
         nullable=False,
     )
     total_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    status: Mapped[OrderStatus] = mapped_column(
+        SqlEnum(
+            OrderStatus,
+            name="order_status",
+            native_enum=False,
+            create_constraint=True,
+            values_callable=lambda statuses: [status.value for status in statuses],
+        ),
+        server_default=OrderStatus.NEW.value,
+        nullable=False,
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),

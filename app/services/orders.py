@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app import models
-from app.schemas import OrderCreate
+from app.schemas import OrderCreate, OrderStatusUpdate
 from app.services import clients, products
 
 
@@ -18,7 +18,11 @@ def get_or_404(db: Session, order_id: int) -> models.Order:
 
 def create(db: Session, payload: OrderCreate) -> models.Order:
     clients.get_or_404(db, payload.client_id)
-    order = models.Order(client_id=payload.client_id, total_amount=Decimal("0"))
+    order = models.Order(
+        client_id=payload.client_id,
+        total_amount=Decimal("0"),
+        status=models.OrderStatus.NEW,
+    )
     total = Decimal("0")
 
     for item in payload.items:
@@ -40,6 +44,23 @@ def create(db: Session, payload: OrderCreate) -> models.Order:
 
 def list_all(db: Session) -> list[models.Order]:
     return list(db.scalars(_order_query().order_by(models.Order.id)))
+
+
+def update_status(
+    db: Session, order_id: int, payload: OrderStatusUpdate
+) -> models.Order:
+    order = get_or_404(db, order_id)
+    allowed_statuses = {
+        models.OrderStatus.NEW: {models.OrderStatus.PAID, models.OrderStatus.CANCELLED},
+        models.OrderStatus.PAID: set(),
+        models.OrderStatus.CANCELLED: set(),
+    }
+    if payload.status != order.status and payload.status not in allowed_statuses[order.status]:
+        raise HTTPException(status_code=409, detail="Invalid order status transition")
+
+    order.status = payload.status
+    db.commit()
+    return get_or_404(db, order_id)
 
 
 def _order_query():

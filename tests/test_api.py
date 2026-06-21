@@ -53,6 +53,7 @@ def test_create_order_uses_current_product_price_and_deletes_with_client(client:
     assert response.status_code == 201
     order = response.json()
     assert order["total_amount"] == "2401.00"
+    assert order["status"] == "new"
     assert order["items"] == [
         {
             "id": 1,
@@ -65,6 +66,18 @@ def test_create_order_uses_current_product_price_and_deletes_with_client(client:
     assert client.delete(f"/clients/{created_client.json()['id']}").status_code == 204
     assert client.get(f"/orders/{order['id']}").status_code == 404
     assert client.get(f"/products/{created_product.json()['id']}").status_code == 200
+
+
+def test_order_status_can_change_only_from_new(client: TestClient) -> None:
+    client_id = client.post("/clients", json={"name": "Oleh", "email": "oleh@example.com"}).json()["id"]
+    product_id = client.post("/products", json={"name": "Mouse", "price": "500.00"}).json()["id"]
+    order_id = client.post(
+        "/orders", json={"client_id": client_id, "items": [{"product_id": product_id, "quantity": 1}]}
+    ).json()["id"]
+
+    assert client.patch(f"/orders/{order_id}/status", json={"status": "paid"}).json()["status"] == "paid"
+    assert client.patch(f"/orders/{order_id}/status", json={"status": "cancelled"}).status_code == 409
+    assert client.patch(f"/orders/{order_id}/status", json={"status": "unknown"}).status_code == 422
 
 
 def test_api_validates_references_and_duplicate_client_email(client: TestClient) -> None:
