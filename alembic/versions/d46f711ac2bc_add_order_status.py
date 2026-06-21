@@ -20,25 +20,30 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Upgrade schema."""
-    with op.batch_alter_table("orders", recreate="always") as batch_op:
-        batch_op.add_column(
-            sa.Column(
-                "status",
-                sa.Enum(
-                    "new",
-                    "paid",
-                    "cancelled",
-                    name="order_status",
-                    native_enum=False,
-                    create_constraint=True,
-                ),
-                server_default="new",
-                nullable=False,
-            )
-        )
+    status_column = sa.Column(
+        "status",
+        sa.Enum(
+            "new",
+            "paid",
+            "cancelled",
+            name="order_status",
+            native_enum=False,
+            create_constraint=True,
+        ),
+        server_default="new",
+        nullable=False,
+    )
+    if op.get_bind().dialect.name == "sqlite":
+        with op.batch_alter_table("orders", recreate="always") as batch_op:
+            batch_op.add_column(status_column)
+    else:
+        op.add_column("orders", status_column)
 
 
 def downgrade() -> None:
     """Downgrade schema."""
-    with op.batch_alter_table("orders", recreate="always") as batch_op:
-        batch_op.drop_column("status")
+    if op.get_bind().dialect.name == "sqlite":
+        with op.batch_alter_table("orders", recreate="always") as batch_op:
+            batch_op.drop_column("status")
+    else:
+        op.drop_column("orders", "status")

@@ -1,0 +1,27 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: order_service
+      POSTGRES_USER: order_user
+      POSTGRES_PASSWORD: order_password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U order_user -d order_service"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://order_user:order_password@db:5432/order_service
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
